@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prosper AI Chat</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root {
+  --emerald:#34d399;
+  --emerald-dark:#059669;
+  --blue-light:#e0f2fe;
+  --gray-light:#f8fafc;
+  --text-dark:#0f172a;
+  --radius:14px;
+}
+*{box-sizing:border-box;font-family:'Inter',sans-serif;}
+body{background:transparent;margin:0;padding:0;}
+
+/* === Chat Container === */
+.chatbot-container{
+  position:fixed;
+  bottom:25px;
+  right:25px;
+  z-index:9999;
+}
+.chat-icon{
+  background:var(--emerald-dark);
+  color:#fff;
+  width:60px;height:60px;
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.8rem;
+  box-shadow:0 4px 12px rgba(0,0,0,.2);
+  cursor:pointer;
+  transition:.3s;
+}
+.chat-icon:hover{background:var(--emerald);transform:scale(1.1);}
+
+/* === Chat Window === */
+.chat-window{
+  display:none;
+  flex-direction:column;
+  position:absolute;
+  bottom:80px;
+  right:0;
+  width:320px;
+  height:420px;
+  background:#fff;
+  border-radius:20px 20px 16px 16px;
+  box-shadow:0 8px 20px rgba(0,0,0,.15);
+  overflow:hidden;
+}
+.chat-header{
+  background:var(--emerald-dark);
+  color:#fff;
+  padding:12px 16px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.chat-header h3{font-size:1rem;margin:0;font-weight:700;}
+.chat-header button{
+  background:none;border:none;color:white;
+  font-size:1.4rem;cursor:pointer;
+  transition:.3s;
+}
+.chat-header button:hover{color:var(--blue-light);}
+
+.chat-body{
+  flex:1;
+  padding:15px;
+  background:var(--gray-light);
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+}
+.bot-message,.user-message{
+  max-width:80%;
+  padding:10px 14px;
+  border-radius:14px;
+  margin-bottom:10px;
+  font-size:.9rem;
+}
+.bot-message{background:var(--blue-light);color:var(--text-dark);align-self:flex-start;}
+.user-message{background:var(--emerald-dark);color:#fff;align-self:flex-end;}
+.chat-input{
+  display:flex;
+  border-top:1px solid #ddd;
+}
+.chat-input input{
+  flex:1;border:none;padding:12px;font-size:.9rem;
+  border-bottom-left-radius:16px;outline:none;
+}
+.chat-input button{
+  background:var(--emerald-dark);
+  border:none;color:#fff;
+  padding:12px 16px;
+  border-bottom-right-radius:16px;
+  cursor:pointer;
+}
+.chat-input button:hover{background:var(--emerald);}
+
+/* === Popup === */
+.chat-popup{
+  position:fixed;
+  bottom:100px;
+  right:25px;
+  background:#fff;
+  border:2px solid var(--emerald-dark);
+  border-radius:12px;
+  padding:12px 18px;
+  font-weight:600;
+  color:var(--text-dark);
+  box-shadow:0 6px 14px rgba(0,0,0,.1);
+  opacity:0;
+  transform:translateY(20px);
+  transition:opacity .5s ease,transform .5s ease;
+  z-index:9998;
+}
+.chat-popup.show{opacity:1;transform:translateY(0);}
+.chat-popup::before{
+  content:'';
+  position:absolute;
+  bottom:-10px;
+  right:20px;
+  border-width:10px 10px 0;
+  border-style:solid;
+  border-color:#fff transparent transparent transparent;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.1));
+}
+</style>
+</head>
+<body>
+
+<div class="chat-popup" id="chatPopup">💬 Talk to <strong>Prosper AI</strong>!</div>
+
+<div class="chatbot-container">
+  <div class="chat-icon" id="chatIcon"><i class="fas fa-comment-dots"></i></div>
+
+  <div class="chat-window" id="chatWindow">
+    <div class="chat-header">
+      <h3>PROSPER AI</h3>
+      <button id="closeChat" title="Close">&times;</button>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="bot-message">Hi 👋 I’m Prosper AI! How can I help you today?</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="userInput" placeholder="Type your message...">
+      <button id="sendBtn"><i class="fas fa-paper-plane"></i></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const chatIcon = document.getElementById('chatIcon');
+const chatWindow = document.getElementById('chatWindow');
+const closeChat = document.getElementById('closeChat');
+const sendBtn = document.getElementById('sendBtn');
+const userInput = document.getElementById('userInput');
+const chatBody = document.getElementById('chatBody');
+const popup = document.getElementById('chatPopup');
+
+// Show popup after delay
+setTimeout(()=>popup.classList.add('show'),3000);
+
+// Open chat from popup or icon
+popup.addEventListener('click',()=>{
+  popup.classList.remove('show');
+  chatWindow.style.display='flex';
+  chatIcon.style.display='none';
+});
+chatIcon.addEventListener('click',()=>{
+  chatWindow.style.display='flex';
+  chatIcon.style.display='none';
+  popup.classList.remove('show');
+});
+
+// Close button
+closeChat.addEventListener('click',()=>{
+  chatWindow.style.display='none';
+  chatIcon.style.display='flex';
+});
+
+// Send messages
+sendBtn.addEventListener('click',sendMessage);
+userInput.addEventListener('keypress',e=>{if(e.key==='Enter')sendMessage();});
+
+function resetInactivityTimer() {
+  clearTimeout(inactivityTimer);
+  inactivityTimer = setTimeout(() => {
+    chatWindow.style.display = 'none';
+    chatIcon.style.display = 'flex';
+  }, 20000);
+}
+
+let inactivityTimer;
+chatIcon.addEventListener('click', resetInactivityTimer);
+userInput.addEventListener('input', resetInactivityTimer);
+sendBtn.addEventListener('click', resetInactivityTimer);
+
+// ** NEW: send to backend **
+async function sendMessage(){
+  const text=userInput.value.trim();
+  if(!text)return;
+  const userMsg=document.createElement('div');
+  userMsg.className='user-message';
+  userMsg.textContent=text;
+  chatBody.appendChild(userMsg);
+  userInput.value='';
+  chatBody.scrollTop=chatBody.scrollHeight;
+
+  try {
+    const res = await fetch("https://theprosperproject.vercel.app/api/chat", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ message: text })
+    });
+    const data = await res.json();
+    const botMsg=document.createElement('div');
+    botMsg.className='bot-message';
+    botMsg.textContent = data.reply;
+    chatBody.appendChild(botMsg);
+    chatBody.scrollTop=chatBody.scrollHeight;
+  } catch(err) {
+    const botMsg=document.createElement('div');
+    botMsg.className='bot-message';
+    botMsg.textContent="Sorry, having trouble connecting to my brain 😅";
+    chatBody.appendChild(botMsg);
+    chatBody.scrollTop=chatBody.scrollHeight;
+  }
+}
+</script>
+</body>
+</html>
